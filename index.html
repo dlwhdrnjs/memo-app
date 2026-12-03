@@ -337,6 +337,14 @@ input.full{width:100%;height:54px;font-size:17px}
       <input id="link" readonly hidden>
     </section>
     <section class="card stack">
+      <h2 class="sec">백업</h2>
+      <small>할 일·일정·목표를 파일로 저장해 두면, 문제가 생겨도 되돌릴 수 있어요. 가끔 저장해서 카톡 나에게 보내기 같은 곳에 보관하세요.</small>
+      <button class="btn main" id="bkSave">백업 파일 저장</button>
+      <button class="btn" id="bkLoad">백업에서 복구</button>
+      <input type="file" id="bkFile" accept="application/json,.json" hidden>
+      <small id="bkMsg"></small>
+    </section>
+    <section class="card stack">
       <h2 class="sec">동기화</h2>
       <small id="syncDetail"></small>
       <small>알림(푸시)은 없어요. 앱을 열면 최신 내용을 받아요.</small>
@@ -1064,6 +1072,27 @@ async function copyInvite(input) {
 $('copyLink').onclick = () => copyInvite($('link'));
 $('inviteCopy').onclick = () => copyInvite($('inviteLink'));
 $('inviteClose').onclick = () => $('inviteDlg').close();
+$('bkSave').onclick = () => {
+  const data = {};
+  for (const [k, e] of Object.entries(items)) if (e.v) data[k] = e.v;
+  const blob = new Blob([JSON.stringify({ app: 'memo', v: 1, at: new Date().toISOString(), items: data }, null, 1)], { type: 'application/json' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: `우리할일-백업-${todayStr()}.json` });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  $('bkMsg').textContent = `${Object.keys(data).length}개 항목을 저장했어요. (${todayStr()})`;
+};
+$('bkLoad').onclick = () => $('bkFile').click();
+$('bkFile').onchange = async () => {
+  const f = $('bkFile').files[0]; $('bkFile').value = ''; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    if (j?.app !== 'memo' || !j.items || typeof j.items !== 'object') throw 0;
+    const pairs = [];
+    for (const [k, v] of Object.entries(j.items)) if ((k === 'cfg' || /^[te]:[a-z0-9]{6,20}$/.test(k)) && v && validValue(k, v) !== undefined) pairs.push([k, validValue(k, v)]);
+    if (!pairs.length) throw 0;
+    change(pairs, `${pairs.length}개 항목을 복구했어요`);
+    $('bkMsg').textContent = `${pairs.length}개 항목을 복구했어요. 백업 이후에 만든 항목은 그대로 남아 있어요.`;
+  } catch { $('bkMsg').textContent = '백업 파일을 읽을 수 없어요. 이 앱에서 저장한 .json 파일인지 확인하세요.' }
+};
 let leaveArmed = false;
 $('leave').onclick = () => {
   if (!leaveArmed) { leaveArmed = true; $('leave').textContent = '링크를 보관했는지 확인하고, 한 번 더 누르세요'; return }
